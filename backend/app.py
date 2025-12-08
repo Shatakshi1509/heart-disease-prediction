@@ -72,9 +72,59 @@ def predict():
         
         print(f"Prediction: {prediction}, Probability: {probability}")
         
+        # --- Explainable AI (XAI) Logic ---
+        contributors = []
+        if prediction == 1:
+            try:
+                # Get feature importance from model
+                # Check if model has feature_importances_ (RandomForest does)
+                if hasattr(model, 'feature_importances_'):
+                    importances = model.feature_importances_
+                    feature_names = ['Age', 'Sex', 'Chest Pain', 'Blood Pressure', 'Cholesterol', 
+                                     'Fasting Blood Sugar', 'ECG Result', 'Max Heart Rate', 
+                                     'Exercise Angina', 'ST Depression', 'Slope', 'Major Vessels', 'Thalassemia']
+                    
+                    # Identify Risk Conditions (Medical Heuristics)
+                    risk_mask = [
+                        feature_values[0] > 55,       # Age
+                        feature_values[1] == 1,       # Sex (Male) - kept but usually low weight
+                        feature_values[2] != 4,       # CP (1,2,3 are pain types, 4 Is Asymptom) - Wait, in Cleveland 4 is asymptomatic.
+                                                      # Actually, let's simplify: CP 1/2/3 is pain. 
+                                                      # In our map: 0->1(Typ), 1->2(Atyp), 2->3(Non-ang), 3->4(Asymp).
+                                                      # So if input CP was 0,1,2 (mapped 1,2,3), it is "Pain".
+                                                      # condition: mapped cp < 4
+                        feature_values[3] > 135,      # Trestbps (High BP)
+                        feature_values[4] > 240,      # Chol (High)
+                        feature_values[5] == 1,       # FBS (High Sugar)
+                        feature_values[6] > 0,        # RestECG (Abnormal)
+                        feature_values[7] < 120,      # Thalach (Low Max Rate? - approximate)
+                        feature_values[8] == 1,       # Exang (Yes)
+                        feature_values[9] > 1.0,      # Oldpeak (Depression)
+                        feature_values[10] != 1,      # Slope (2=Flat, 3=Down usually bad)
+                        feature_values[11] > 0,       # CA (Colored vessels)
+                        feature_values[12] >= 6       # Thal (6=Fixed, 7=Reversable)
+                    ]
+                    
+                    # Calculate Local Contribution: Importance * Risk Presence
+                    # This highlights important features that are ALSO abnormal for this patient
+                    local_contributions = []
+                    for i in range(len(feature_names)):
+                        if risk_mask[i]:
+                            local_contributions.append((feature_names[i], importances[i]))
+                    
+                    # Sort by importance (highest first)
+                    local_contributions.sort(key=lambda x: x[1], reverse=True)
+                    
+                    # Pick Top 3
+                    contributors = [x[0] for x in local_contributions[:3]]
+            except Exception as e_xai:
+                print(f"XAI Error: {e_xai}")
+                contributors = []
+
         return jsonify({
             'prediction': int(prediction),
-            'probability': float(probability)
+            'probability': float(probability),
+            'contributors': contributors
         })
         
     except Exception as e:

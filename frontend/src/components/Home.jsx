@@ -37,7 +37,7 @@ const Home = () => {
                             </div>
                             <div className="flex items-center gap-8 pt-4">
                                 <div>
-                                    <p className="text-3xl font-bold text-slate-900">94%</p>
+                                    <p className="text-3xl font-bold text-slate-900">88.33%</p>
                                     <p className="text-slate-500 text-sm">Accuracy Rate</p>
                                 </div>
                                 <div className="h-12 w-px bg-slate-200"></div>
